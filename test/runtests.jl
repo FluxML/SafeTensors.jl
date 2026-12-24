@@ -204,6 +204,25 @@ end
         @test collect(loaded["W"]) == weights["W"]
     end
 
+    @testset "null metadata" begin
+        # `mlx.core.save_safetensors` writes `"__metadata__": null` when there is no metadata
+        x = Float32[1, 2]
+        header = """{"__metadata__":null,"x":{"dtype":"F32","shape":[2],"data_offsets":[0,8]}}"""
+        header *= " "^((8 - length(header) % 8) % 8)
+        file = tempname()
+        open(file, "w") do io
+            write(io, UInt64(length(header)))
+            write(io, header)
+            write(io, x)
+        end
+        for use_mmap in (true, false)
+            loaded = SafeTensors.deserialize(file; mmap = use_mmap)
+            @test isnothing(loaded.metadata)
+            @test collect(loaded["x"]) == x
+            @test load_safetensors(file; mmap = use_mmap) == Dict("x" => x)
+        end
+    end
+
     @testset "shards" begin
         x = load_sharded_safetensors(joinpath(@__DIR__, "sharded"))
         y = load_safetensors(joinpath(@__DIR__, "non_sharded", "model.safetensors"))

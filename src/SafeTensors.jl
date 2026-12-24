@@ -96,7 +96,9 @@ Base.iterate(m::HashMetadata, state) = isnothing(state) ? iterate(m.tensors) : i
 # The header maps tensor names to `TensorInfo`, except for the optional `__metadata__` key.
 # Dispatch on the key, not the value: user metadata may itself contain e.g. a `"dtype"` entry.
 function HashMetadata(header::AbstractDict{String})
-    metadata = haskey(header, "__metadata__") ? Dict{String, String}(header["__metadata__"]) : nothing
+    # `"__metadata__": null` (written e.g. by MLX) is the same as a missing key, as in the reference implementation.
+    raw_metadata = get(header, "__metadata__", nothing)
+    metadata = isnothing(raw_metadata) ? nothing : Dict{String, String}(raw_metadata)
     tensors = Dict{String, TensorInfo}(k => JSON.lift(TensorInfo, v) for (k, v) in header if k != "__metadata__")
     return HashMetadata(metadata, tensors)
 end
